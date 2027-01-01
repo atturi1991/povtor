@@ -278,7 +278,92 @@ button:active{transition-duration:.08s}
 .removeGym svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .removeGym:active{background:#ff71691c}
 @media(prefers-reduced-motion:no-preference){.removeGym{animation:buttonEnter .22s .08s backwards}}
-</style></head><body><div id=warn></div><main></main><dialog></dialog><script>const exercises=`Жим лёжа|гриф:15,3x?:6–8|2 с вниз · 1 с вверх|Выставь страховочные упоры или попроси подстраховать. Стопы прижми к полу, таз к скамье. Сведи лопатки, возьми гриф закрытым хватом немного шире плеч.|Опусти к нижней части груди, держи кисти над локтями. Выжми немного назад к линии плеч. Без отбива. В плане 3–4 рабочих подхода.
+</style><style>
+.widgetLink{display:block;color:#b9bbc4;font-weight:550;margin:12px auto 0;font-size:15px;padding-inline:16px}
+.widgetLink span{color:var(--a);font-size:20px;margin-left:4px}
+.widgetHelp{padding:14px;background:#28282b;border-radius:16px;line-height:1.42}
+.widgetHelp summary{cursor:pointer;color:var(--a)}
+.widgetHelp ol{padding-left:21px;font-size:15px}
+.widgetHelp li{margin-bottom:8px}
+.autoWidget{display:flex;align-items:center;gap:12px;padding:12px 0}
+.autoWidget input{appearance:auto;min-height:22px;width:22px;height:22px;accent-color:var(--a);flex-shrink:0}
+</style></head><body><textarea hidden id="povtorWidgetCode">// Variables used by Scriptable.
+// icon-color: green; icon-glyph: calendar-alt;
+// Повтор · большой виджет iPhone. Сохраните под именем PovtorWeek.
+const fm=FileManager.local()
+const key=d=&gt;[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')
+const day=(d,n)=&gt;new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)
+const monday=d=&gt;day(d,-((d.getDay()+6)%7))
+const now=new Date(),start=monday(now)
+const path=k=&gt;fm.joinPath(fm.documentsDirectory(),'PovtorWeek-'+k+'.json')
+const valid=data=&gt;Array.isArray(data)&amp;&amp;data.length===2&amp;&amp;typeof data[0]==='string'&amp;&amp;/^\d{4}-\d{1,2}-\d{1,2}$/.test(data[0])&amp;&amp;Array.isArray(data[1])&amp;&amp;data[1].length===7&amp;&amp;data[1].every(row=&gt;Array.isArray(row)&amp;&amp;row.length===3&amp;&amp;typeof row[0]==='string'&amp;&amp;row[0].length&lt;=64&amp;&amp;typeof row[1]==='string'&amp;&amp;row[1].length&lt;=80&amp;&amp;[0,1,2,3].includes(row[2]))
+let input=args.queryParameters&amp;&amp;args.queryParameters.plan
+if(input&amp;&amp;!config.runsInWidget){
+ const data=JSON.parse(input)
+ if(!valid(data))throw Error('Повтор: неверный формат недели')
+ const [year,month,date]=data[0].split('-').map(Number)
+ const first=new Date(year,month-1,date,12)
+ if(key(first)!==data[0]||first.getDay()!==1)throw Error('Проверь дату понедельника')
+ fm.writeString(path(data[0]),JSON.stringify(data))
+}
+let rows=Array.from({length:7},()=&gt;['','',0])
+const file=path(key(start))
+if(fm.fileExists(file)){
+ try{const saved=JSON.parse(fm.readString(file));if(valid(saved)&amp;&amp;saved[0]===key(start))rows=saved[1]}catch{}
+}
+const widget=new ListWidget()
+widget.url='https://atturi1991.github.io/povtor/#week'
+widget.backgroundColor=new Color('#080809')
+widget.setPadding(11,11,11,11)
+widget.refreshAfterDate=new Date(Math.min(Date.now()+900000,new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,5).getTime()))
+const days=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС']
+const months=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек']
+const colors=['','#BAFF65','#FFAB68','#BFABFF']
+const muscles=['','Грудь · плечи · бицепс','Ноги · прыжки','Спина · трицепс · кор · таз']
+const green='#BAFF65',white='#F6F6F8',gray='#ACADB6'
+function textIn(box,s,size,color,bold){
+ const t=box.addText(s)
+ t.font=bold?Font.semiboldSystemFont(size):Font.systemFont(size)
+ t.textColor=new Color(color)
+ t.lineLimit=1;t.minimumScaleFactor=.74
+ return t
+}
+const header=widget.addStack()
+header.centerAlignContent()
+const last=day(start,6)
+textIn(header,String(start.getDate())+(start.getMonth()===last.getMonth()?'':' '+months[start.getMonth()])+' – '+last.getDate()+' '+months[last.getMonth()],16,white,true)
+header.addSpacer()
+textIn(header,'ПОВТОР',10,green,true)
+for(let i=0;i&lt;7;i++){
+ const d=day(start,i),today=key(now)===key(d)
+ const [title,detail,gym]=rows[i]
+ widget.addSpacer()
+ const line=widget.addStack()
+ line.layoutHorizontally();line.centerAlignContent()
+ line.setPadding(3,8,3,7)
+ line.backgroundColor=new Color(today?'#26331C':'#19191C')
+ line.cornerRadius=10
+ if(today){line.borderColor=new Color('#698B42');line.borderWidth=1}
+ const date=line.addStack();date.layoutVertically();date.size=new Size(25,31)
+ date.addSpacer();textIn(date,days[i],9,today?green:gray,true)
+ textIn(date,String(d.getDate()),15,today?green:white,true);date.addSpacer()
+ line.addSpacer(6)
+ const run=line.addStack();run.layoutVertically()
+ textIn(run,title==='Отдых'?'Отдых  🦭':title||'Нет плана',13,title?white:gray,true)
+ if(detail)textIn(run,detail,10.5,'#C6C7CD',false)
+ line.addSpacer()
+ if(gym){
+  const bar=line.addStack();bar.backgroundColor=new Color(colors[gym]);bar.size=new Size(2,23);bar.cornerRadius=1
+  line.addSpacer(6)
+  const lift=line.addStack();lift.layoutVertically();lift.size=new Size(91,0)
+  textIn(lift,'День '+gym,12,colors[gym],true)
+  textIn(lift,muscles[gym],10,'#D6D6DC',false)
+ }
+}
+Script.setWidget(widget)
+if(!config.runsInWidget&amp;&amp;!input)await widget.presentLarge()
+Script.complete()
+</textarea><div id=warn></div><main></main><dialog></dialog><script>const exercises=`Жим лёжа|гриф:15,3x?:6–8|2 с вниз · 1 с вверх|Выставь страховочные упоры или попроси подстраховать. Стопы прижми к полу, таз к скамье. Сведи лопатки, возьми гриф закрытым хватом немного шире плеч.|Опусти к нижней части груди, держи кисти над локтями. Выжми немного назад к линии плеч. Без отбива. В плане 3–4 рабочих подхода.
 Жим в Смите под 30°|3x25:10–12|2 с вниз · 1 с вверх|Поставь спинку на 30°, отрегулируй ограничители. Проверь путь пустого грифа над верхом груди.|Сохрани опору стоп и лопаток. Опускай гриф под контролем, жми вдоль направляющих без удара в локтях.
 Бабочка на локтях|25:15,27.5:15,30:12|1 с свести · 1 с пауза · 2 с назад|Сядь плотно к спинке. Плечи опущены, локти на подушках на высоте плеч или чуть ниже.|Сведи локти перед грудью, плавно разведи до линии корпуса. Не тяни плечи к ушам.
 Жим на плечи сидя|3x20:10–12|1 с вверх · 2 с вниз|Выставь сиденье так, чтобы ручки были чуть выше плеч. Стопы на полу, спина на опоре.|Жми вверх, держи предплечья под рукоятками. Не выпячивай рёбра. Плавно вернись до комфортной глубины.
@@ -1549,8 +1634,54 @@ Sunday: Rest`
    ${editing?`<div class="toolsWeek"><button onclick="Week.importPlan()">Добавить недельный план</button><button aria-pressed="${gym}" onclick="Week.mode()">Добавить силовые</button></div><p class="weekTip">${tip}</p>`:''}
    ${!editing&&plan.run.every(x=>!x)?'<p class="weekTip">Нажми «+», чтобы вставить план тренера или добавить силовые.</p>':''}
    ${info?'<p role="status" class="weekTip" style="color:var(--a)">'+esc(info)+'</p>':''}
-   <div class="daysWeek">${names.map((_,i)=>row(i)).join('')}</div></section>`
+   <div class="daysWeek">${names.map((_,i)=>row(i)).join('')}</div>
+   ${editing?'':'<button class="widgetLink" onclick="Week.widgetOptions()">Виджет iPhone <span>›</span></button>'}</section>`
   show(html,y)
+ }
+ const widgetKey='povtor.widget.auto'
+ function autoWidget(){try{return localStorage.getItem(widgetKey)==='yes'}catch{return false}}
+ function widgetPayload(){
+  return [fmt(start),names.map((_,i)=>{
+   const r=plan.run[i],g=plan.gym[i]
+   const detail=(r?.detail||'').split('\n').filter(t=>t&&!/Открыть текст/.test(t))
+   const main=detail.filter(t=>!/^Warm up|^Cool down/i.test(t)).join(' · ')||detail.join(' · ')
+   return [(r?.title||'').slice(0,64),main.slice(0,80),g==null?0:g+1]
+  })]
+ }
+ function sendWidget(){
+  if(editing)return
+  const url='scriptable:///run/PovtorWeek?plan='+encodeURIComponent(JSON.stringify(widgetPayload()))
+  if(pop.open)close()
+  window.location.href=url
+ }
+ function widgetOptions(){
+  if(editing)return
+  pop.className='';pop.removeAttribute('style')
+  pop.innerHTML=`<div class="popupHead"><h2>Виджет iPhone</h2><button class="action" onclick="Week.close()">Готово</button></div>
+  <p>${range(start)}</p>
+  <details class="widgetHelp" ${autoWidget()?'':'open'}><summary>Как установить</summary>
+  <ol><li>Установи <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener">Scriptable</a>.</li>
+  <li>Скопируй код, нажми «+» в Scriptable, вставь его и назови скрипт <b>PovtorWeek</b>.</li>
+  <li>Вернись сюда и нажми «Передать неделю».</li>
+  <li>Добавь на экран «Домой» большой виджет Scriptable. Удерживай его, выбери «Изменить виджет» и укажи скрипт <b>PovtorWeek</b>.</li></ol>
+  <button class="sample" onclick="Week.copyWidget(this)">Скопировать код</button></details>
+  <label class="autoWidget"><input type="checkbox" ${autoWidget()?'checked':''} onchange="Week.setAuto(this)">Передавать при сохранении недели</label>
+  <small>Передача откроет Scriptable. На виджете всегда текущая неделя. Обновление зависит от iOS.</small>
+  <button class="primary" onclick="Week.sendWidget()">Передать неделю</button>`
+  pop.showModal()
+ }
+ async function copyWidget(btn){
+  const code=document.getElementById('povtorWidgetCode').textContent.trim()
+  try{await navigator.clipboard.writeText(code);btn.textContent='Код скопирован ✓'}catch{
+   const a=document.createElement('textarea');a.readOnly=true;a.value=code;btn.replaceWith(a);a.focus();a.select()
+  }
+ }
+ function setAuto(input){
+  try{localStorage.setItem(widgetKey,input.checked?'yes':'no')}catch{input.checked=false;alert('Не удалось сохранить настройку')}
+ }
+ function openCalendar(){
+  if(editing||pop.open||dlg.open||running)return
+  openedFromWeek=false;runningTab=true;start=monday();info='';read();render()
  }
  function move(n){start=plus(start,n*7);info='';read();render()}
  function cancel(){editing=gym=false;selected=-1;info='';read();render(true)}
@@ -1561,6 +1692,7 @@ Sunday: Rest`
     localStorage.setItem(storeKey(),JSON.stringify(plan))
    }catch{info='Не удалось сохранить. Разреши хранение данных в браузере.';render(true);return}
    cancel()
+   if(autoWidget())sendWidget()
   }else{editing=true;read();info='';render(true)}
  }
  function mode(){gym=!gym;selected=-1;render(true)}
@@ -1758,11 +1890,18 @@ Sunday: Rest`
   else if($('#navWeek small'))$('#navWeek small').textContent=label(new Date())
  }
  setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh)
- return {original,strength,switchTo,move,cancel,edit,mode,choose,removeGym,attach,openGym,importPlan,example,close,processPlan}
+ return {original,strength,widgetOptions,copyWidget,setAuto,sendWidget,openCalendar,switchTo,move,cancel,edit,mode,choose,removeGym,attach,openGym,importPlan,example,close,processPlan}
 })()
 
 return Week})()
-home()
+function routeWeek(){
+ if(location.hash!=='#week')return false
+ Week.openCalendar()
+ history.replaceState(null,'',location.pathname+location.search)
+ return true
+}
+window.addEventListener('hashchange',routeWeek)
+if(!routeWeek())home()
 </script><!-- Google BERT uncased L-2 H-128 A-2, Apache-2.0. Modified: row quantization, encoder only, first 64 positions, custom inference and workout examples. https://huggingface.co/google/bert_uncased_L-2_H-128_A-2
 
                                  Apache License
