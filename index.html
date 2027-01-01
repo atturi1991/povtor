@@ -915,14 +915,27 @@ function timedRow(j,w,r,ok){
  const number=j%sets(id).length+1
  const weight=w==='-'?'':w==='?'?'Вес не задан':w==='гриф'?'Пустой гриф':w.replace('.',',')+' кг'
  const note=[ok?'Выполнено':'',weight].filter(Boolean).join(' · ')
- const length=!ok?'<label class="seconds"><input id="seconds'+j+'" aria-label="Секунды, подход '+number+'" type="number" inputmode="numeric" min="1" max="999" step="1" onfocus="this.select()" value="'+seconds+'" onchange="setDuration('+j+',this)"> с</label>':'<b>'+seconds+' с</b>'
+ const length=!ok?'<label class="seconds"><input id="seconds'+j+'" aria-label="Секунды, подход '+number+'" type="number" inputmode="numeric" min="1" max="999" step="1" onfocus="this.select()" value="'+seconds+'" oninput="rememberSeconds('+j+',this)" onchange="setDuration('+j+',this)"> с</label>':'<b>'+seconds+' с</b>'
  return '<div class="set timed '+(ok?'checked':'')+'"><button class="runSet" onclick="toggle('+j+')" aria-pressed="'+ok+'"><span class="num">'+number+'</span><span class="grow">Подход '+number+'<small>'+note+(!ok?((note?' · ':'')+'План '+r):'')+'</small></span></button>'+length+'<button class="launch" aria-label="'+(ok?'Снять отметку':'Начать отсчёт')+', подход '+number+'" onclick="toggle('+j+')">'+(ok?'✓':'▶')+'</button></div>'
 }
+function rememberSeconds(j,input){
+ if(!/^\d+$/.test(input.value))return
+ const n=limitSeconds(input.value)
+ if(Number(input.value)>999)input.value='999'
+ if(n===Number(input.value))storeSeconds(j,n)
+}
+function storeSeconds(j,value){
+ if(state.durations?.[id]?.[j]===value)return
+ state.durations??={}
+ state.durations[id]??={}
+ state.durations[id][j]=value
+ savePlan(id)
+}
 function setDuration(j,input){
- const value=limitSeconds(input.value===''?input.defaultValue:input.value)
+ const value=limitSeconds(input.value===''?(state.durations?.[id]?.[j]||input.defaultValue):input.value)
  input.defaultValue=value
  input.value=value
- state.durations??={};state.durations[id]??={};state.durations[id][j]=value;save()
+ storeSeconds(j,value)
 }
 function runTimer(j){
  if(running||dlg.open||j<0||checked(id).includes(j))return
@@ -971,7 +984,28 @@ const root=document.querySelector('main'),dlg=document.querySelector('dialog'),$
 let state={plans:{},done:{},ticks:{},bag:[],last:-1},day=-1,id=-1,editing=false,frame,clock=0,draft,scrollPos=0
 function warn(){$('#warn').textContent='Хранилище недоступно. Изменения действуют до закрытия.'}
 try{Object.assign(state,JSON.parse(localStorage.povtor1||'{}'))}catch{warn()}
-function save(){try{localStorage.povtor1=JSON.stringify(state)}catch{warn()}}
+function save(){
+ try{localStorage.povtor1=JSON.stringify(state)}catch{warn()}
+}
+function savePlan(k){
+ try{
+  localStorage['povtor.plan.'+k]=JSON.stringify({sets:sets(k),times:state.durations?.[k]||{}})
+ }catch{warn()}
+ save()
+}
+function restorePlans(){
+ for(let k=0;k<exercises.length;k++){
+  try{
+   const entry=localStorage['povtor.plan.'+k]
+   if(!entry)continue
+   const plan=JSON.parse(entry)
+   if(!Array.isArray(plan.sets)||!plan.sets.length)continue
+   state.plans[k]=plan.sets
+   state.durations??={}
+   state.durations[k]=plan.times||{}
+  }catch{warn()}
+ }
+}
 const N=['Грудь, плечи<br>и бицепс','Ноги и<br>прыжки','Спина, трицепс,<br>кор и таз'],C=['#baff65','#ffab68','#bfabff'],start=[0,8,18,29],IDs=d=>exercises.map((_,k)=>k).slice(start[d],start[d+1]),sets=k=>state.plans[k]||exercises[k].sets,checked=k=>state.ticks[k]||[],total=d=>IDs(d).filter(k=>state.done[k]).length
 const logo='<div class="brand"><div class="logo"><i></i><i></i><i></i></div>ПОВТОР</div>'
 function art(k){return '<img class="gear" alt="" src="'+gearImgs[k]+'">'}
@@ -991,7 +1025,7 @@ function edit(){
  editor()
 }
 function editor(y=0){
- const e=exercises[id],sec=timedSet(),help=splitSides(id)?'Изменения плана применятся к обоим бокам.':id===19?'Укажи вес противовеса. Чем больше помощь, тем легче подтягиваться.':id===4?'Укажи вес одной гантели.':''
+ const e=exercises[id],sec=timedSet(),help=splitSides(id)?'Время в этом окне задаётся для обеих сторон. В карточке упражнения можно настроить таймеры каждой стороны отдельно.':id===19?'Укажи вес противовеса. Чем больше помощь, тем легче подтягиваться.':id===4?'Укажи вес одной гантели.':''
  const what=sec?'Время':'Повторения',unit=sec?'сек':'раз',weight=id===19?'Помощь':'Вес'
  const target=e.side==='на ногу'?' на каждую ногу':e.side?' на каждую сторону':''
  const options=[['kg',id===19?'Противовес':'Вес в кг'],['-','Свой вес'],...(([0,1,5,10,13].includes(id)||draft.some(row=>row[0]==='гриф'))?[['гриф','Пустой гриф']]:[]),['?','Укажу позже']]
@@ -1000,7 +1034,7 @@ function editor(y=0){
  const number=(k,value,suffix)=>'<span class="entry"><input id="f'+j+'-'+k+'" aria-label="Подход '+n+', '+(k?what+target:weight)+', '+suffix+'" inputmode="'+(k?'text':'decimal')+'" autocomplete="off" spellcheck="false" placeholder="'+(k?(sec?'30':'10'):'—')+'" value="'+value.replace(/[^0-9., –-]/g,'')+'" oninput="draft['+j+']['+k+']=this.value;this.removeAttribute(&quot;aria-invalid&quot;);document.getElementById(&quot;err&quot;).textContent=\'\'"><span>'+suffix+'</span></span>'
  return '<section class="setCard"><div class="setBar"><b>Подход '+n+'</b><label class="mode"><select aria-label="Тип нагрузки, подход '+n+'" onchange="change('+j+',this.value)">'+options.map(([a,b])=>'<option value="'+a+'" '+(a===mode?'selected':'')+'>'+b+'</option>').join('')+'</select></label><button class="removeSet" aria-label="Удалить подход '+n+'" '+(draft.length===1?'disabled':'')+' onclick="draft.splice('+j+',1);editor(dlg.scrollTop)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg></button></div><div class="pairFields"><label>'+weight+(mode==='kg'?number(0,w,'кг'):'<button type="button" class="entry special" onclick="change('+j+',\'kg\')">'+specialWeights[w]+'</button>')+'</label><label>'+what+number(1,r,unit)+'</label></div></section>'
  }).join('')
- modal('<div class="planEdit"><header><h2>Подходы</h2><button class="action" onclick="dlg.close()">Отмена</button></header><strong>'+e.name+'</strong><p>'+help+(help?' ':'')+(sec?'Время в секундах (1–999)':'Число повторений')+target+' можно задать одним числом или диапазоном, например '+(sec?'30 или 30–45.':'10 или 8–12.')+'</p>'+cards+'<button class="addSet" onclick="draft.push(draft.at(-1).slice());editor();dlg.scrollTop=dlg.scrollHeight">＋ Добавить подход</button><small>План сохранится на этом устройстве для следующих тренировок. У изменённых подходов отметки сбросятся.</small><footer><div id="err" role="alert"></div><button class="primary" onclick="apply()">Сохранить</button></footer></div>')
+ modal('<div class="planEdit"><header><h2>Подходы</h2><button class="action" onclick="dlg.close()">Отмена</button></header><strong>'+e.name+'</strong><p>'+help+(help?' ':'')+(sec?'Время в секундах (1–999)':'Число повторений')+target+' можно задать одним числом или диапазоном, например '+(sec?'30 или 30–45.':'10 или 8–12.')+'</p>'+cards+'<button class="addSet" onclick="draft.push(draft.at(-1).slice());editor();dlg.scrollTop=dlg.scrollHeight">＋ Добавить подход</button><small>Веса, подходы, повторения и таймеры сохраняются на этом устройстве до следующего редактирования. У изменённых подходов отметки сбросятся.</small><footer><div id="err" role="alert"></div><button class="primary" onclick="apply()">Сохранить</button></footer></div>')
  dlg.scrollTop=y
 }
 function change(j,w){
@@ -1027,21 +1061,22 @@ function apply(){
  const kept=[],durations={}
  for(let side=0;side<(splitSides(id)?2:1);side++){
  draft.forEach(({index},j)=>{
- if(index===undefined||JSON.stringify(old[index])!==JSON.stringify(a[j]))return
+ if(index===undefined||!old[index])return
  const before=index+side*old.length,after=j+side*a.length
- if(ticks.includes(before))kept.push(after)
- if(state.durations?.[id]?.[before])durations[after]=state.durations[id][before]
+ if(ticks.includes(before)&&old[index][0]===a[j][0]&&old[index][1]===a[j][1])kept.push(after)
+ if(old[index][1]===a[j][1]&&state.durations?.[id]?.[before])durations[after]=state.durations[id][before]
  })
  }
  if(timedSet()){state.durations??={};state.durations[id]=durations}
  state.ticks[id]=kept
  if(kept.length<a.length*(splitSides(id)?2:1))delete state.done[id]
- state.plans[id]=a;save();dlg.close();detail(scrollY)
+ state.plans[id]=a;savePlan(id);dlg.close();detail(scrollY)
 }
 function complete(){if(running)return;if(state.done[id]){delete state.done[id];delete state.ticks[id];save();list(day,scrollPos);return}state.done[id]=true;state.ticks[id]=Array.from({length:countSets(id)},(_,j)=>j);save();party('Молодец!',()=>list(day,scrollPos))}
-function finish(){let n=IDs(day).length-total(day);if(n)modal('<h2>Завершить день?</h2><p>Осталось упражнений без отметки — '+n+'. Пропущенные упражнения не будут засчитаны. Галочки сбросятся, твои веса сохранятся.</p><button class="primary" onclick="dlg.close();end()">Завершить</button><button class="action" onclick="dlg.close()">Продолжить тренировку</button>');else end()}
+function finish(){let n=IDs(day).length-total(day);if(n)modal('<h2>Завершить день?</h2><p>Осталось упражнений без отметки — '+n+'. Пропущенные упражнения не будут засчитаны. Сбросятся только отметки. Веса, подходы, повторения и таймеры сохранятся.</p><button class="primary" onclick="dlg.close();end()">Завершить</button><button class="action" onclick="dlg.close()">Продолжить тренировку</button>');else end()}
 function end(){IDs(day).forEach(k=>{delete state.done[k];delete state.ticks[k]});let newCycle=!state.bag.length;if(newCycle)state.bag=cheers.map((_,i)=>i).filter(i=>i!==state.last).sort(()=>Math.random()-.5);let last=state.last;state.last=state.bag.pop();if(last>=0&&state.bag.length===28&& !state.bag.includes(last)&&newCycle)state.bag.unshift(last);save();party(cheers[state.last],home)}
 function party(msg,next){cancelAnimationFrame(frame);let box=document.createElement('div');box.id='party';box.innerHTML='<h1 class="in" role="status">'+msg+'</h1>';document.body.append(box);root.inert=true;if(!reduce)for(let k=0;k<120;k++){let j=k%4,p=document.createElement('i'),a=k*2.4,r=35+Math.random()*124;box.append(p);p.style.cssText='left:'+ [23,73,65,28][j]+'%;top:'+ [30,64,23,70][j]+'%;background:'+C[k%3];p.animate([{transform:'scale(0)'},{opacity:1,offset:.35},{transform:'translate('+Math.cos(a)*r+'px,'+(Math.sin(a)*r+36)+'px) rotate(260deg)',opacity:0}],{duration:930,delay:j*122,fill:'both',easing:'ease-out'})}setTimeout(()=>{box.remove();root.inert=false;next()},msg==='Молодец!'?1400:1880)}
 migrateSides()
+restorePlans()
 home()
 </script></body></html>
