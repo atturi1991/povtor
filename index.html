@@ -279,14 +279,35 @@ button:active{transition-duration:.08s}
 .removeGym:active{background:#ff71691c}
 @media(prefers-reduced-motion:no-preference){.removeGym{animation:buttonEnter .22s .08s backwards}}
 </style><style>
-.widgetLink{display:block;color:#b9bbc4;font-weight:550;margin:12px auto 0;font-size:15px;padding-inline:16px}
-.widgetLink span{color:var(--a);font-size:20px;margin-left:4px}
+.widgetLink{display:block;width:fit-content;color:#9898a3;font-weight:500;margin:2px 0 0 auto;font-size:11px;padding:0 4px 0 14px;min-height:44px}
+.widgetLink span{color:inherit;font-size:13px;margin-left:1px}
 .widgetHelp{padding:14px;background:#28282b;border-radius:16px;line-height:1.42}
 .widgetHelp summary{cursor:pointer;color:var(--a)}
 .widgetHelp ol{padding-left:21px;font-size:15px}
 .widgetHelp li{margin-bottom:8px}
 .autoWidget{display:flex;align-items:center;gap:12px;padding:12px 0}
 .autoWidget input{appearance:auto;min-height:22px;width:22px;height:22px;accent-color:var(--a);flex-shrink:0}
+</style><style>
+.greeting{margin:18px 0 21px;line-height:1.04}
+.greeting span{display:block;color:#a6a6ab;font-weight:550;margin-bottom:5px}
+#navWeek .tabs{z-index:2}
+main:has(.home) .home{padding-top:0}
+main:has(.home) #navWeek{margin-bottom:14px}
+@media(min-width:600px){
+ main:has(.home) #navWeek{max-width:710px}
+ .greeting{font-size:clamp(39px,4.7svh,51px)}
+ .greeting br{display:none}
+}
+@media(min-width:880px) and (orientation:landscape){
+ main:has(.home){display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:4vw;align-items:center}
+ main:has(.home) #navWeek{width:100%;margin:0}
+ main:has(.home) .home{display:flex;flex-direction:column;width:100%;min-width:0}
+ .greeting{font-size:clamp(40px,4.9vw,59px);margin:32px 0}
+ .greeting br{display:inline}
+}
+@media(max-height:740px) and (max-width:599px){
+ .greeting{margin:8px 0 14px;font-size:clamp(28px,8vw,34px)}
+}
 </style></head><body><textarea hidden id="povtorWidgetCode">// Variables used by Scriptable.
 // icon-color: green; icon-glyph: calendar-alt;
 // Повтор · большой виджет iPhone. Сохраните под именем PovtorWeek.
@@ -296,7 +317,7 @@ const day=(d,n)=&gt;new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)
 const monday=d=&gt;day(d,-((d.getDay()+6)%7))
 const now=new Date(),start=monday(now)
 const path=k=&gt;fm.joinPath(fm.documentsDirectory(),'PovtorWeek-'+k+'.json')
-const valid=data=&gt;Array.isArray(data)&amp;&amp;data.length===2&amp;&amp;typeof data[0]==='string'&amp;&amp;/^\d{4}-\d{1,2}-\d{1,2}$/.test(data[0])&amp;&amp;Array.isArray(data[1])&amp;&amp;data[1].length===7&amp;&amp;data[1].every(row=&gt;Array.isArray(row)&amp;&amp;row.length===3&amp;&amp;typeof row[0]==='string'&amp;&amp;row[0].length&lt;=64&amp;&amp;typeof row[1]==='string'&amp;&amp;row[1].length&lt;=80&amp;&amp;[0,1,2,3].includes(row[2]))
+const valid=data=&gt;Array.isArray(data)&amp;&amp;data.length===2&amp;&amp;typeof data[0]==='string'&amp;&amp;/^\d{4}-\d{1,2}-\d{1,2}$/.test(data[0])&amp;&amp;Array.isArray(data[1])&amp;&amp;data[1].length===7&amp;&amp;data[1].every(row=&gt;Array.isArray(row)&amp;&amp;row.length===3&amp;&amp;typeof row[0]==='string'&amp;&amp;typeof row[1]==='string'&amp;&amp;[0,1,2,3].includes(row[2]))
 let input=args.queryParameters&amp;&amp;args.queryParameters.plan
 if(input&amp;&amp;!config.runsInWidget){
  const data=JSON.parse(input)
@@ -314,51 +335,76 @@ if(fm.fileExists(file)){
 const widget=new ListWidget()
 widget.url='https://atturi1991.github.io/povtor/#week'
 widget.backgroundColor=new Color('#080809')
-widget.setPadding(11,11,11,11)
+widget.setPadding(9,9,9,9)
 widget.refreshAfterDate=new Date(Math.min(Date.now()+900000,new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,5).getTime()))
 const days=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС']
 const months=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек']
 const colors=['','#BAFF65','#FFAB68','#BFABFF']
 const muscles=['','Грудь · плечи · бицепс','Ноги · прыжки','Спина · трицепс · кор · таз']
 const green='#BAFF65',white='#F6F6F8',gray='#ACADB6'
-function textIn(box,s,size,color,bold){
+function textIn(box,s,size,color,bold,lines=1){
  const t=box.addText(s)
  t.font=bold?Font.semiboldSystemFont(size):Font.systemFont(size)
  t.textColor=new Color(color)
- t.lineLimit=1;t.minimumScaleFactor=.74
+ t.lineLimit=lines;t.minimumScaleFactor=.74
  return t
 }
+function logo(){
+ const ctx=new DrawContext()
+ ctx.size=new Size(25,20)
+ ctx.opaque=false;ctx.respectScreenScale=true
+ ctx.setFillColor(new Color(green))
+ for(let i=0;i&lt;3;i++){
+  const p=new Path(),x=1+i*7,y=i===1?1:4,dx=(20-y-y)*.34
+  p.move(new Point(x,20-y));p.addLine(new Point(x+4,20-y))
+  p.addLine(new Point(x+4+dx,y));p.addLine(new Point(x+dx,y))
+  p.closeSubpath();ctx.addPath(p);ctx.fillPath()
+ }
+ return ctx.getImage()
+}
+const compact=Device.screenSize().width&lt;390
+const extra=rows.reduce((sum,r)=&gt;sum+(r[1]?r[1].split('\n').length:0),0)
+const dense=extra&gt;=6
 const header=widget.addStack()
 header.centerAlignContent()
 const last=day(start,6)
-textIn(header,String(start.getDate())+(start.getMonth()===last.getMonth()?'':' '+months[start.getMonth()])+' – '+last.getDate()+' '+months[last.getMonth()],16,white,true)
+textIn(header,String(start.getDate())+(start.getMonth()===last.getMonth()?'':' '+months[start.getMonth()])+' – '+last.getDate()+' '+months[last.getMonth()],compact?15:17,white,true)
 header.addSpacer()
-textIn(header,'ПОВТОР',10,green,true)
+const mark=header.addImage(logo());mark.imageSize=new Size(20,16)
+header.addSpacer(4)
+textIn(header,'ПОВТОР',11,white,true)
 for(let i=0;i&lt;7;i++){
  const d=day(start,i),today=key(now)===key(d)
  const [title,detail,gym]=rows[i]
- widget.addSpacer()
- const line=widget.addStack()
- line.layoutHorizontally();line.centerAlignContent()
- line.setPadding(3,8,3,7)
- line.backgroundColor=new Color(today?'#26331C':'#19191C')
- line.cornerRadius=10
- if(today){line.borderColor=new Color('#698B42');line.borderWidth=1}
- const date=line.addStack();date.layoutVertically();date.size=new Size(25,31)
- date.addSpacer();textIn(date,days[i],9,today?green:gray,true)
- textIn(date,String(d.getDate()),15,today?green:white,true);date.addSpacer()
- line.addSpacer(6)
+ widget.addSpacer(i===0?6:2)
+ // Flexible space belongs inside each painted card.
+ const card=widget.addStack()
+ card.layoutVertically()
+ card.backgroundColor=new Color(today?'#26331C':'#19191C')
+ card.cornerRadius=9
+ if(today){card.borderColor=new Color('#789D4C');card.borderWidth=1}
+ const pad=dense?1:compact?2:3
+ card.setPadding(pad,8,pad,7)
+ card.addSpacer()
+ const line=card.addStack();line.layoutHorizontally();line.centerAlignContent()
+ const date=line.addStack();date.layoutVertically();date.size=new Size(compact?24:29,0)
+ textIn(date,days[i],dense?9:10,today?green:gray,true)
+ textIn(date,String(d.getDate()),dense?14:compact?16:18,today?green:white,true)
+ line.addSpacer(compact?4:7)
  const run=line.addStack();run.layoutVertically()
- textIn(run,title==='Отдых'?'Отдых  🦭':title||'Нет плана',13,title?white:gray,true)
- if(detail)textIn(run,detail,10.5,'#C6C7CD',false)
+ textIn(run,title==='Отдых'?'Отдых  🦭':title||'Нет плана',dense?13:compact?14:15,title?white:gray,true,2)
+ if(detail)textIn(run,detail,dense?10:compact?11:12,'#D1D1D6',false,0)
  line.addSpacer()
  if(gym){
-  const bar=line.addStack();bar.backgroundColor=new Color(colors[gym]);bar.size=new Size(2,23);bar.cornerRadius=1
-  line.addSpacer(6)
-  const lift=line.addStack();lift.layoutVertically();lift.size=new Size(91,0)
-  textIn(lift,'День '+gym,12,colors[gym],true)
-  textIn(lift,muscles[gym],10,'#D6D6DC',false)
+  line.addSpacer(4)
+  const lift=line.addStack();lift.layoutVertically()
+  lift.size=new Size(compact?94:112,0)
+  lift.backgroundColor=new Color(colors[gym],.09)
+  lift.cornerRadius=6;lift.setPadding(2,6,2,4)
+  textIn(lift,'День '+gym,dense?11:13,colors[gym],true)
+  textIn(lift,muscles[gym],dense?9:compact?10:11,'#E0E0E3',false,0)
  }
+ card.addSpacer()
 }
 Script.setWidget(widget)
 if(!config.runsInWidget&amp;&amp;!input)await widget.presentLarge()
@@ -1343,16 +1389,20 @@ const Flow=(()=>{
   }
   if(old===next)return
   const tabs=(page||home)&&(next==='week'||next==='home')
-  const nav=root.querySelector('#navWeek'),navRect=rect(nav)
+  const nav=root.querySelector('#navWeek'),navRect=rect(nav?.querySelector('.tabs'))
   if(tabs){
+   const heading=nav?.querySelector('.greeting')
+   if(heading)fadeOld(heading,rect(heading),-30,230)
    let body=page||home
    fadeOld(body,rect(body),page?14:-32,220)
   }else fadeOld(root,rect(root),old==='detail'?10:-10,185)
   return ()=>{
    const current=root.querySelector('#navWeek')
    if(tabs&&current){
-    reposition(current,navRect,rect(current))
     const seg=current.querySelector('.tabs')
+    reposition(seg,navRect,rect(seg))
+    const heading=current.querySelector('.greeting')
+    if(heading)appear(heading,100,-18,300)
     seg.classList.toggle('running',old==='week')
     const buttons=all(seg,'button')
     buttons.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===Number(old==='week'))))
@@ -1603,6 +1653,10 @@ Sunday: Rest`
  function strength(){
   if(openedFromWeek){openedFromWeek=false;runningTab=true;render();return}
   runningTab=false;root.querySelector('.home .top')?.remove();root.insertAdjacentHTML('afterbegin',nav(false))
+  const heading=root.querySelector('.home h1')
+  heading.classList.remove('in')
+  heading.classList.add('greeting')
+  root.querySelector('#navWeek .tabs').before(heading)
  }
  function switchTo(run){
   if(run===runningTab)return
@@ -1643,9 +1697,7 @@ Sunday: Rest`
  function widgetPayload(){
   return [fmt(start),names.map((_,i)=>{
    const r=plan.run[i],g=plan.gym[i]
-   const detail=(r?.detail||'').split('\n').filter(t=>t&&!/Открыть текст/.test(t))
-   const main=detail.filter(t=>!/^Warm up|^Cool down/i.test(t)).join(' · ')||detail.join(' · ')
-   return [(r?.title||'').slice(0,64),main.slice(0,80),g==null?0:g+1]
+   return [r?.title||'',r?.detail||'',g==null?0:g+1]
   })]
  }
  function sendWidget(){
@@ -1661,7 +1713,7 @@ Sunday: Rest`
   <p>${range(start)}</p>
   <details class="widgetHelp" ${autoWidget()?'':'open'}><summary>Как установить</summary>
   <ol><li>Установи <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener">Scriptable</a>.</li>
-  <li>Скопируй код, нажми «+» в Scriptable, вставь его и назови скрипт <b>PovtorWeek</b>.</li>
+  <li>Скопируй код. В Scriptable создай скрипт <b>PovtorWeek</b> или замени весь код в существующем скрипте с этим именем.</li>
   <li>Вернись сюда и нажми «Передать неделю».</li>
   <li>Добавь на экран «Домой» большой виджет Scriptable. Удерживай его, выбери «Изменить виджет» и укажи скрипт <b>PovtorWeek</b>.</li></ol>
   <button class="sample" onclick="Week.copyWidget(this)">Скопировать код</button></details>
