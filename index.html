@@ -209,9 +209,9 @@ const variants={
 }
 function showInstruction(key){
  const box=dlg.querySelector('.instruction'), action=box.querySelector('button')
- const original='https://api.smartworkout.app/asset/video/'+instructionIDs[key]+'.mp4'
- const local='/instruction/'+key+'.mp4?v=43'
- let video=box.querySelector('video'),objectURL,controller,timer,active=true
+ const base='./clip'+String(key).padStart(2,'0'),original=base+'.mp4'
+ const fallback=base+'.webm'
+ let video=box.querySelector('video'),timer,active=true
  const loading=document.createElement('span'),external=document.createElement('a')
  loading.className='loading'
  loading.textContent='Загружаю видео…'
@@ -223,13 +223,12 @@ function showInstruction(key){
  box.append(loading,external)
  function clear(){
   clearTimeout(timer)
-  controller?.abort()
+
   video.onplaying=video.onerror=video.onpause=video.onclick=null
   video.pause()
   video.removeAttribute('src')
   video.load()
-  if(objectURL)URL.revokeObjectURL(objectURL)
-  objectURL=null
+
  }
  function promptUser(label,handler){
   clearTimeout(timer)
@@ -238,7 +237,7 @@ function showInstruction(key){
   action.onclick=handler
   action.hidden=false
  }
- async function start(mode=2){
+ function start(mode=0){
   if(!active)return
   clear()
   const current=video.cloneNode(false)
@@ -251,7 +250,7 @@ function showInstruction(key){
   const valid=()=>active && current===video && dlg.open && box.isConnected
   function fail(){
    if(!valid())return
-   if(mode<2)return start(mode+1)
+   if(mode<1)return start(mode+1)
    clear()
    external.hidden=false
    promptUser('Повторить загрузку',()=>start())
@@ -260,7 +259,7 @@ function showInstruction(key){
    action.hidden=true
    timer=setTimeout(fail,12000)
    current.play().catch(err=>{
-    if(!valid() || !current.paused)return
+    if(!valid() || !current.paused || err.name==='AbortError')return
     if(err.name==='NotAllowedError')promptUser('Показать видео',play)
     else fail()
    })
@@ -269,56 +268,15 @@ function showInstruction(key){
   current.onplaying=()=>{clearTimeout(timer);loading.hidden=action.hidden=true}
   current.onpause=()=>{if(valid()&&!current.error)promptUser('Продолжить',play)}
   current.onclick=()=>current.paused?play():current.pause()
-  if(mode===0){
-   controller=new AbortController()
-   timer=setTimeout(()=>controller.abort(),17000)
-   try{
-    const result=await fetch(local,{signal:controller.signal})
-    if(!result.ok)throw Error()
-    const blob=await result.blob()
-    if(!valid())return
-    clearTimeout(timer)
-    if(!blob.type.startsWith('video/mp4') || blob.size<100)throw Error()
-    current.src=objectURL=URL.createObjectURL(blob)
-   }catch{if(valid())start(2);return}
-  }else current.src=mode===1?local:original
+  current.src=mode===0?original:fallback
+  current.preload='auto'
+  current.defaultMuted=true
   play()
  }
  dlg.addEventListener('close',()=>{active=false;clear()},{once:true})
  if(reduce)promptUser('Показать видео',()=>start())
  else start()
 }
-const instructionIDs=[
- "30f3160a-3a57-426a-a3b9-4eed573310f8",
- "e576a629-7546-4b4d-98a3-51f73340c6dc",
- "9515b29a-ad82-4b95-ae20-e8372579256d",
- "2d1009a6-6a5b-402b-97ff-f30cb3677cce",
- "62ca1060-9268-4fa5-a167-0bc79fa10a3a",
- "85c25a54-be7e-40a6-a676-4e906f3985d1",
- "d369166b-0da4-4264-a714-e4e63de71a69",
- "f003a9a4-fcb0-4f8c-9f62-de7680556166",
- "6fdb44c7-988a-4dc4-b196-7c2ab75bc595",
- "e5d7fca6-f8f0-4fd9-a8d4-86d4e9f0404e",
- "5fe03c5a-63ef-4cb9-9721-e7361ab7abe8",
- "8cad5448-7785-49be-98ff-35ee12ea952b",
- "8632c417-b02c-4dc4-8adb-eb1a02646ab9",
- "327ebb47-0e48-4e5f-af24-aca2819cf07f",
- "3aace9d5-6339-4b94-a261-be5161edf60b",
- "e760851c-8843-42df-ab2f-0bc433ed2758",
- "162f4ec1-4427-40b4-b330-c0ea48733bd4",
- "caeac689-22e7-4507-9895-f81803a609e7",
- "4108d42f-8b09-4bc8-b7a9-d8d611d084ac",
- "51ffe5a7-e431-4ab1-8f79-98c41856a8b7",
- "24dba583-9cfe-41ea-96bf-8de95ddb2ec7",
- "782de101-95a5-47b3-bffa-82b124a7f3f9",
- "c3ea9317-3cf5-4744-ab6d-3b1e356ef7d9",
- "5b3b82b1-8d1d-41e0-b6f7-37c0f3bbf7e9",
- "66d21316-727a-4d60-b9c0-d3bab1c00bee",
- "0a676f24-fee6-47f2-8b19-7cb65a07f818",
- "c62558bf-df0f-4f89-b476-7003a5bfabc6",
- "f9ceb2e1-f7ba-4954-8cb7-78d6b60858fc",
- "55f64d35-6349-455d-840c-ceeb2a87f010"
-]
 </script><script>// Anatomical training model. Local axes: anterior, superior, lateral. Metres.
 const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],pi=Math.PI,rad=pi/180,
 add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],off=(a,x=0,y=0,z=0)=>[a[0]+x,a[1]+y,a[2]+z],
